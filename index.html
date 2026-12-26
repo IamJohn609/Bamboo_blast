@@ -30,12 +30,28 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}button:dis
 .pad{position:absolute;bottom:18px;width:104px;height:104px;border-radius:50%;background:#fffaf0d0;font-size:17px;touch-action:none}
 #jmp{right:max(16px,env(safe-area-inset-right,0px))}#bst{left:max(16px,env(safe-area-inset-left,0px))}
 #pz{position:absolute;top:10px;right:12px;padding:6px 12px}
+#rot{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:24px;background:#14213df2;text-align:center}
+.keys{display:none}
+@media (min-width:1100px) and (min-height:620px){.sheet{zoom:1.3}}
+@media (pointer:fine){.keys{display:inline}.pad{opacity:.75;width:88px;height:88px;font-size:15px}}
+@media (orientation:landscape){
+ #ui.home{justify-content:flex-end;padding-right:6vw}
+ #ui.home .sheet{margin:auto 0;width:min(46%,400px)}
+ .gap{display:none}
+}
+@media (orientation:landscape) and (max-height:560px){
+ #ui{padding:8px 16px}.sheet{gap:7px;max-width:540px}
+ h1{font-size:40px;-webkit-text-stroke-width:6px}h2{font-size:18px}
+ .box{padding:9px 12px;gap:6px;border-radius:16px}button{padding:7px;font-size:15px}.go{font-size:19px;padding:9px}
+ .lv small{display:inline;margin-left:6px}
+ .pad{width:92px;height:92px;bottom:12px;font-size:15px}
+}
 </style>
 </head>
 <body>
 <div id="app"><canvas id="c"></canvas>
 <div id="hud" hidden><button id="bst" class="pad">⚡<br>BOOST</button><button id="jmp" class="pad">▲<br>JUMP</button><button id="pz" aria-label="Pause">❚❚</button></div>
-<div id="ui"></div></div>
+<div id="ui"></div><div id="rot" hidden><div class="box"><h2>📱↻ Phone ghuma lo</h2><div>Ye game landscape me khelte hain.</div><button id="rotb" class="go">Full screen me ghumao</button><div class="dim">Na ghume to phone ka auto-rotate on karo.</div></div></div></div>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),cv=$("#c"),g=cv.getContext("2d"),ui=$("#ui"),hud=$("#hud"),TAU=Math.PI*2,R=Math.random;
@@ -84,7 +100,9 @@ function makeLevel(i){const endless=i<0,diff=endless?.3:i/8;L=newLevel(endless?(
  seg(720,0);gemRow(360,6,52,()=>44);const count=endless?8:11+Math.round(i*1.3);for(let c=0;c<count;c++){if(!endless&&c===(count>>1)){seg(200,0);L.mid=X();seg(300,0)}chunk()}
  if(!endless){seg(300,0);L.end=X()+200;seg(1400,0)}}
 /* ---------- play ---------- */
-function goFull(){const d=document.documentElement;if(!matchMedia("(pointer:coarse)").matches||document.fullscreenElement||!d.requestFullscreen)return;d.requestFullscreen({navigationUI:"hide"}).catch(()=>{})}
+function goFull(){const d=document.documentElement;if(!matchMedia("(pointer:coarse)").matches||document.fullscreenElement||!d.requestFullscreen)return;d.requestFullscreen({navigationUI:"hide"}).then(lockLand).catch(()=>{})}
+function lockLand(){try{screen.orientation.lock("landscape").catch(()=>{})}catch(e){}}
+function rotCheck(){const p=matchMedia("(pointer:coarse)").matches&&innerHeight>innerWidth;$("#rot").hidden=!p;if(p&&G&&G.state==="play")pause()}
 function start(i,fromMid=false){if(navigator.userActivation&&navigator.userActivation.isActive)goFull();makeLevel(i);G={state:"play",t:0,i,zone:i<0?0:i/3|0,got:0,hearts:3,kills:0,time:0,cam:0,camy:0,shake:0,msg:i<0?"MARATHON":NAMES[i],msgT:2};
  P={x:100,y:at(100),vx:420,vy:0,ground:true,jumps:0,inv:0,energy:60,loop:null,spin:0,ang:0,check:100,plat:null};fx=[];
  if(S.up.heart)G.hearts++;G.shield=S.up.shield?1:0;G.combo=0;G.ct=0;G.score=0;G.best=0;G.paid=0;G.mid=false;G.pops=[];
@@ -139,7 +157,7 @@ function update(dt){
  else if(P.x>=L.end&&G.state==="play"){G.state="over";finish(true)}}
 /* ---------- drawing ---------- */
 let W=640,H=1000,Z=1;
-function resize(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=r.width*d;cv.height=r.height*d;const lw=r.width<r.height?580:Math.max(960,r.width/r.height*600);Z=cv.width/lw;W=lw;H=cv.height/Z}
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);cv.width=r.width*d;cv.height=r.height*d;const lw=Math.max(900,r.width/r.height*580);Z=cv.width/lw;W=lw;H=cv.height/Z;rotCheck()}
 const E=(x,y,rx,ry,c,rot=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,rot,0,TAU);g.fill()};
 const shade=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>clamp(Math.round(k>0?v+(255-v)*k:v*(1+k)),0,255);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
 /* lit ellipse: highlight top-left, dark rim, ink outline */
@@ -221,8 +239,8 @@ function scenery(z,cam,camy){const gr=g.createLinearGradient(0,0,0,H);gr.addColo
   else if(G.zone===1){g.fillStyle="#8c3b4a";g.beginPath();g.moveTo(x-34,H);g.lineTo(x-20,base-h*.7);g.lineTo(x+20,base-h*.75);g.lineTo(x+40,H);g.fill()}
   else{g.fillStyle="#100e30";g.fillRect(x,base-h,60,H);for(let y=base-h+14;y<base;y+=28)for(const q of[10,34]){g.fillStyle=hz(i+y,q)>.45?"#ffd978":"#27e8ff55";g.fillRect(x+q,y,13,12)}}}}
 function draw(){g.setTransform(Z,0,0,Z,0,0);
- if(G.state==="menu"){G.zone=0;const t=performance.now()/1000;scenery(ZONES[0],t*180,0);const y=H*.47;g.fillStyle=ZONES[0].soil;g.fillRect(0,y,W,H-y);g.fillStyle=ZONES[0].top;g.fillRect(0,y,W,16);g.save();g.translate(W/2,y);g.scale(1.5,1.5);panda(0,0,0,t,false,0,{idle:true,color:HOODIES[S.hood][1]});g.restore();return}
- const z=ZONES[G.zone],tx=P.x-W*(G.boss?.42:.27),ty=P.y-H*.6;G.cam=tx;G.camy=Math.abs(ty-G.camy)>H?ty:lerp(G.camy,ty,.09);const cam=G.cam+(R()-.5)*G.shake*24,camy=Math.min(G.camy,P.y-H*.3);
+ if(G.state==="menu"){G.zone=0;const t=performance.now()/1000;scenery(ZONES[0],t*180,0);const land=W>H,y=H*(land?.76:.47);g.fillStyle=ZONES[0].soil;g.fillRect(0,y,W,H-y);g.fillStyle=ZONES[0].top;g.fillRect(0,y,W,16);g.save();g.translate(land?W*.25:W/2,y);g.scale(land?1.9:1.5,land?1.9:1.5);panda(0,0,0,t,false,0,{idle:true,color:HOODIES[S.hood][1]});g.restore();return}
+ const z=ZONES[G.zone],tx=P.x-W*(G.boss?.42:.27),ty=P.y-H*.64;G.cam=tx;G.camy=Math.abs(ty-G.camy)>H?ty:lerp(G.camy,ty,.09);const cam=G.cam+(R()-.5)*G.shake*24,camy=Math.min(G.camy,P.y-H*.3);
  scenery(z,cam,camy);g.save();g.translate(-cam,-camy);
  for(const l of L.loops){if(l.x<cam-200||l.x>cam+W+200)continue;g.lineWidth=22;g.strokeStyle=z.soil2;g.beginPath();g.arc(l.x,l.y-l.r,l.r+13,0,TAU);g.stroke();g.lineWidth=7;g.strokeStyle=z.top;g.beginPath();g.arc(l.x,l.y-l.r,l.r+3,0,TAU);g.stroke()}
  /* ground */
@@ -263,13 +281,13 @@ function draw(){g.setTransform(Z,0,0,Z,0,0);
  if(L.end){const w=W*.3,x=W/2-w/2+12,y=34,k=clamp(P.x/L.end,0,1);g.fillStyle="#14213d";g.beginPath();g.roundRect(x-4,y-4,w+8,18,9);g.fill();g.fillStyle="#ffffff55";g.fillRect(x,y,w,10);g.fillStyle="#f7842c";g.fillRect(x,y,w*k,10);E(x+w*k,y+5,11,11,"#ffffff");E(x+w*k,y+5,7,7,"#f7842c")}
  txt(G.score,W-18,112,"#ffd23f",28,"right");
  if(G.combo>1){txt("COMBO x"+G.combo,W-18,146,"#ff9f43",26,"right");g.fillStyle="#ff9f43";g.fillRect(W-138,154,120*G.ct/3.2,6)}
- if(G.boss){const d=P.x-G.boss.x;if(d<330)txt("⚠ KEKDA PEECHE!",W/2,H*.24,Math.sin(G.t*14)>0?"#ff4d5e":"#fff",30,"center")}
+ if(G.boss){const d=P.x-G.boss.x;if(d<330)txt("⚠ KEKDA PEECHE!",W/2,H*.18,Math.sin(G.t*14)>0?"#ff4d5e":"#fff",30,"center")}
  if(G.shield)txt("🛡",132,112,"#fff",28);
- if(G.msgT>0)txt(G.msg,W/2,H*.29,"#ffd23f",G.msg.length>16?34:48,"center");
- if(G.i===0&&G.time<8&&!G.mid)txt(G.time<4?"JUMP dabao, hawa me dobara bhi!":"BOOST se kekde udao aur loop lo",W/2,H*.33,"#fff",28,"center")}
+ if(G.msgT>0)txt(G.msg,W/2,H*.28,"#ffd23f",G.msg.length>16?34:48,"center");
+ if(G.i===0&&G.time<8&&!G.mid)txt(G.time<4?"JUMP dabao, hawa me dobara bhi!":"BOOST se kekde udao aur loop lo",W/2,H*.37,"#fff",28,"center")}
 function txt(s,x,y,c,size,al="left"){g.font=`900 ${size}px BB,sans-serif`;g.textAlign=al;g.lineWidth=size/6+2;g.strokeStyle="#14213d";g.lineJoin="round";g.strokeText(s,x,y);g.fillStyle=c;g.fillText(s,x,y)}
 /* ---------- screens ---------- */
-function show(h){ui.innerHTML=h?`<div class="sheet">${h}</div>`:"";ui.hidden=!h;ui.scrollTop=0}
+function show(h){ui.classList.remove("home");ui.innerHTML=h?`<div class="sheet">${h}</div>`:"";ui.hidden=!h;ui.scrollTop=0}
 const btn=(a,t,c="",off=false)=>`<button data-a="${a}" class="${c}" ${off?"disabled":""}>${t}</button>`;
 const stars=n=>"★".repeat(n||0)+"☆".repeat(3-(n||0));
 const target=i=>Math.round((i<0?0:L.end)/500);
@@ -280,14 +298,14 @@ function shop(){const item=(a,t,d,cost,own)=>`<div class="two" style="align-item
  ${item("up:shield","Shield","Har level me ek chot maaf",500,S.up.shield?"Aapka":"")}
  ${item("up:heart","Extra dil","4 dil se shuru",900,S.up.heart?"Aapka":"")}
  <b>Hoodie</b>${HOODIES.map(([n,c,cost],i)=>item("hood:"+i,`<span style="color:${c}">●</span> ${n}`,"",cost,S.hood===i?"Pehna hai":S.own.includes(i)?"Lagao":"")).join("")}${btn("menu","Wapas")}</div>`)}
-function menu(){G={state:"menu",t:0,zone:0,got:0};hud.hidden=true;show(`<h1>BAMBOO<br><span>BLAZE</span></h1><div style="height:26vh"></div>${btn("levels","KHELO ▶","go")}${btn("shop","🛒 Dukaan · ◆ "+S.gems)}<div class="two">${btn("marathon","∞ Marathon","",S.open<2)}${btn("sound",S.sound?"🔊 Sound on":"🔇 Sound off")}</div><div class="box dim">★ ${S.stars.reduce((a,b)=>a+(b||0),0)} / 27 · Marathon best ${S.best} m${S.open<2?" · Level 1 jeeto to Marathon khulega":""}</div>`)}
+function menu(){G={state:"menu",t:0,zone:0,got:0};hud.hidden=true;show(`<h1>BAMBOO<br><span>BLAZE</span></h1><div class="gap" style="height:26vh"></div>${btn("levels","KHELO ▶","go")}${btn("shop","🛒 Dukaan · ◆ "+S.gems)}<div class="two">${btn("marathon","∞ Marathon","",S.open<2)}${btn("sound",S.sound?"🔊 Sound on":"🔇 Sound off")}</div><div class="box dim">★ ${S.stars.reduce((a,b)=>a+(b||0),0)} / 27 · Marathon best ${S.best} m${S.open<2?" · Level 1 jeeto to Marathon khulega":""}<span class="keys"><br>Space = jump · Shift ya → = boost · Esc = pause</span></div>`);ui.classList.add("home")}
 function levels(){show(`<div class="box">${ZONES.map((z,k)=>`<h2>${z.n}</h2><div class="lv">${[0,1,2].map(j=>{const i=k*3+j;return btn("lv:"+i,`${i+1}<small>${i<S.open?stars(S.stars[i]):"🔒"}</small>`,"",i>=S.open)}).join("")}</div>`).join("")}${btn("menu","Wapas")}</div>`)}
 function finish(won){hud.hidden=true;boost=false;const i=G.i;bank();
  if(i<0){const m=Math.floor(P.x/50),best=m>S.best;S.best=Math.max(S.best,m);save();return show(`<div class="box"><h2>${best?"Naya record! 🎉":"Marathon khatam"}</h2><h2>${m} m</h2><div class="dim">Score ${G.score} · ◆ ${G.got} · best combo x${G.best} · best ${S.best} m</div>${btn("marathon","Dobara daudo","go")}${btn("menu","Main menu")}</div>`)}
  if(!won){const mid=L.mid&&P.x>=L.mid;return show(`<div class="box"><h2>Gir gaye!</h2><div class="dim">Level ka ${Math.round(clamp(P.x/L.end,0,1)*100)}% paar kiya · ◆ ${G.got} mile</div>${mid?btn("mid:"+i,"🚩 Jhande se shuru","go"):""}${btn("lv:"+i,mid?"Shuru se":"Dobara try karo",mid?"":"go")}<div class="two">${btn("shop","Dukaan")}${btn("levels","Levels")}</div></div>`)}
  const a=G.got>=L.total*.7,b=G.time<=target(i),n=1+a+b,rec=!S.time[i]||G.time<S.time[i];S.stars[i]=Math.max(S.stars[i]||0,n);if(rec)S.time[i]=+G.time.toFixed(1);S.open=Math.max(S.open,Math.min(9,i+2));save();sfx.win();
  show(`<div class="box"><h2>Level ${i+1} paar! 🎉</h2><h1>${stars(n)}</h1><div class="dim">Score ${G.score} · best combo x${G.best}<br>★ Finish ✓<br>★ 70% gems ${a?"✓":"✗"} (${G.got}/${L.total})<br>★ ${target(i)} s ke andar ${b?"✓":"✗"} (${G.time.toFixed(1)} s)<br>${rec?"Naya best time!":"Best "+S.time[i]+" s"}</div>${i<8?btn("lv:"+(i+1),"Agla level ▶","go"):""}<div class="two">${btn("lv:"+i,"Dobara")}${btn("levels","Levels")}</div></div>`)}
-ui.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;audio();const[a,x]=b.dataset.a.split(":");
+ui.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;audio();goFull();const[a,x]=b.dataset.a.split(":");
  if(a==="mid")start(+x,true);else if(a==="shop"){shop();return}
  else if(a==="up"){const cost=x==="magnet"?200*(S.up.magnet+1):x==="shield"?500:900,max=x==="magnet"?3:1;if(S.up[x]<max&&S.gems>=cost){S.gems-=cost;S.up[x]++;save();sfx.win()}shop()}
  else if(a==="hood"){const i=+x;if(!S.own.includes(i)){if(S.gems<HOODIES[i][2])return;S.gems-=HOODIES[i][2];S.own.push(i)}S.hood=i;save();shop()}
@@ -300,6 +318,7 @@ addEventListener("keydown",e=>{if([" ","ArrowUp","ArrowRight","Shift"].includes(
 addEventListener("keyup",e=>{if(e.key==="ArrowRight"||e.key==="Shift")boost=false});
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
 let last=0;function frame(now){const dt=Math.min(.033,(now-last)/1000||.016);last=now;if(G.state==="play")update(dt);draw();requestAnimationFrame(frame)}
+$("#rotb").addEventListener("click",()=>{audio();goFull();if(document.fullscreenElement)lockLand()});
 addEventListener("resize",resize);resize();menu();requestAnimationFrame(frame);
 window.__bb={panda,g,draw,menu,get G(){return G},get P(){return P},get L(){return L},S,start,update,jump,at,setBoost:v=>boost=v};
 </script>
